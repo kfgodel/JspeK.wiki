@@ -1,0 +1,460 @@
+# Welcome to JavaSpec
+
+There are few rules and syntax elements in JavaSpec. They are based on: http://jasmine.github.io/2.0/introduction.html You can check there to see how you do it in javascript.
+
+
+## Before we start
+
+* Add this repository to your pom:  
+```
+    <repository>
+      <id>kfgodel_mosquito</id>
+      <name>Repo Mosquito</name>
+      <url>http://kfgodel.info:8081/nexus/content/groups/public/</url>
+    </repository>
+```
+
+* Declare the dependency
+```
+<dependency>
+  <groupId>ar.com.dgarcia</groupId>
+  <artifactId>java-spec</artifactId>
+  <version>2.0</version>
+  <scope>test</scope>
+</dependency>
+```
+  
+
+I recommend you use [Mockito](https://code.google.com/p/mockito/) for your test doubles, and [AssertJ](http://joel-costigliola.github.io/assertj/) for improved assertions.  
+I use them throughout the code examples
+
+```
+    <!-- Mock for testing -->
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-all</artifactId>
+      <version>1.9.5</version>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- Nice assertions -->
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <version>1.6.1</version>
+      <scope>test</scope>
+    </dependency>
+
+```
+
+# Introduction
+
+JavaSpec is a library that depends on Junit and adds a custom test runner *JavaSpecRunner* that you can use to write better java tests.  
+Based on the ideas of [Rspec](http://rspec.info/) you can define tests in scenarios, and be clearer about what's specific to each scenario for every test.
+
+When using JavaSpec you will need to extend JavaSpec class in order to get the special methods, and also annotate the class with the custom runner.  
+Your subclass will have to define your tests in the abstract "define" method.
+
+```
+@RunWith(JavaSpecRunner.class)
+public class ExampleTest extends JavaSpec<TestContext> {
+
+    @Override
+    public void define() {
+  
+       *** Your tests definitions goes here ***
+
+    }
+}
+```
+
+
+# Java 8 has lambdas
+
+## Tests are lambdas
+
+Instead of using a method as test, you define one by calling *it()* with a String and a lambda.  
+Then you can be expressive as you want on the test description, and define the test behavior inside the lambda. Any junit assertion is valid inside the lambda.
+
+```
+@RunWith(JavaSpecRunner.class)
+public class ExampleTest extends JavaSpec<TestContext> {
+
+    @Override
+    public void define() {
+
+       it("contains spec with an expectation", ()-> {
+             assertThat(true).isEqualTo(true);
+       });
+    }
+}
+```
+
+## Suites are lambdas
+
+Group a set of related tests by calling *describe()* with a String and a lambda.  
+The string will represent the group, and the lambda will define the tests and behavior specific to that group of tests.
+
+```
+@RunWith(JavaSpecRunner.class)
+public class ExampleTest extends JavaSpec<TestContext> {
+
+    @Override
+    public void define() {
+
+        describe("A suite", ()-> {
+
+            it("contains spec with an expectation", ()-> {
+                assertThat(true).isEqualTo(true);
+            });
+            it("contains a secon spec with expectations", ()-> {
+                assertThat(false).isFalse();
+            });
+        });
+    }
+}
+```
+
+## Setup and teardown are lambdas too!
+
+Instead of using *Before* and *After* Junit annotations, with JavaSpec you have two additional methods that take a lambdas as argument, so you can define shared setup and teardown between tests.
+
+```
+
+        describe("A spec (with setup and tear-down)", ()-> {
+            Variable<Integer> foo = Variable.create();
+
+            beforeEach(()-> {
+                foo.set(0);
+                foo.storeSumWith(1);
+            });
+
+            afterEach(()-> {
+                foo.set(0);
+            });
+
+            it("is just a lambda, so it can contain any code", ()-> {
+                assertThat(foo.get()).isEqualTo(1);
+            });
+
+            it("can have more than one expectation", ()-> {
+                assertThat(foo.get()).isEqualTo(1);
+                assertThat(true).isEqualTo(true);
+            });
+
+        });
+```
+
+## What's the Variable<T> thing you did there?!
+
+As lambdas can only access final variables, in order to share and modify state between them JavaSpec offers you the reification of variable as an object.
+
+If you need to use variables local to the suite, you can use instances of Variable<T> that will be final references, but will let you change its state. Using generics you can define its type Variable<Integer>, Variable<String>, etc.
+
+## Nesting suites, defining context
+
+Suites can be nested to describe sub contexts inside contexts. Thus sharing state and allowing you to test small variations inside a specific scenario.
+
+```
+	describe("A spec", ()-> {
+	  Variable<Integer> foo = new Variable<>();
+	
+	  beforeEach(()-> {
+	    foo.set(0);
+	    foo.storeSumWith(1);
+	  });
+	
+	  afterEach(()-> {
+	    foo.set(0);
+	  });
+	
+	  it("is just a lambda, so it can contain any code", ()-> {
+	    assertThat(foo.get()).isEqualTo(1);
+	  });
+	
+	  it("can have more than one expectation", ()-> {
+	    assertThat(foo.get()).isEqualTo(1);
+	    assertThat(true).isTrue();
+	  });
+	
+	  describe("nested inside a second describe", ()-> {
+	    Variable<Integer> bar = new Variable<>();
+	
+	    beforeEach(()-> {
+	      bar.set(1);
+	    });
+	
+	    it("can reference both scopes as needed", ()-> {
+		    assertThat(foo.get()).isEqualTo(bar.get());
+	    });
+	  });
+	});
+             
+```
+
+When running on a decent IDE you will get a nice tree to help you understand the context of a failing test
+
+![SpecTreeIde.jpg](https://bitbucket.org/repo/7n4zd6/images/1349470989-SpecTreeIde.jpg)
+
+
+## Disabling suites, ignoring tests
+
+To ignore a test or a suite just add an 'x' to its definition
+
+```
+        xdescribe("A disabled group spec", ()-> {
+
+            it("disabled implicitly", ()-> {
+                assertThat(foo.get()).isEqualTo(1);
+            });
+
+            xit("disabled explicitly", ()-> {
+                assertThat(foo.get()).isEqualTo(2);
+            });
+        });
+             
+```
+![Disabled test.jpg](https://bitbucket.org/repo/7n4zd6/images/1911637174-Disabled%20test.jpg)
+
+
+## That's all
+
+Just use your everyday testing tools inside the specs, as you do with any Junit test.
+
+```
+
+        describe("has spies with mockito", ()->{
+
+            it("use mockito as usual", ()->{
+				List<String> mockedList = mock(List.class);
+                when(mockedList.get(0)).thenReturn("First");
+
+                assertThat(mockedList.get(0)).isEqualTo("First");
+            });
+
+        });
+          
+```
+
+## Hey, what about the source navigation?!
+
+Yeah... about that..  
+With normal Junit tests, if you click on a successful test the IDE will take you to the method defining it. As we don't really have a method reference for each test we cannot do that. Junit doesn't currently support any other kind of source reference so I cannot take you to the successful test,
+
+But... if the test fails, you will have a stacktrace that will take you to the failing spot.  
+You will most likely want to jump to source when the test is failing right?
+So it's not that bad...  
+
+
+# Since version 1.1
+
+## Context in pieces: *Let* operator
+A nice feature of Rspec is the ability to define the testing context in named parts. Those parts are then easily changed in sub contexts without needing to change everything ([see more here](https://www.relishapp.com/rspec/rspec-core/v/2-6/docs/helper-methods/let-and-let)).  
+
+In JavaSpec you define a named piece of context by calling *context().let()* with the name and a supplier lambda. And you access its value by calling *context().get()* with the name.
+
+```
+
+        describe("let/get operations", ()->{
+
+            describe("can be used in suite contexts", ()->{
+
+                context().let("foo", ()-> 1);
+                context().let("bar", ()-> 1);
+
+                it("value is defined lazily the first time they are accessed", ()->{
+                    assertThat(context().<Integer>get("foo")).isEqualTo(context().get("bar"));
+                });
+
+                describe("can be redefined in sub-contexts", ()->{
+                    context().let("bar", ()-> 2);
+
+                    it("value is evaluated for each test independently", ()->{
+                        assertThat(context().<Integer>get("foo")).isNotEqualTo(context().get("bar"));
+                    });
+                });
+            });
+
+            it("can also be used inside a test", ()->{
+                context().let("foo", () -> 3);
+
+                assertThat(context().<Integer>get("foo")).isEqualTo(3);
+            });
+
+       });
+          
+```
+
+## Let priorities
+
+If you have more than one definition for the same variable (and you'll probably want to), you can think of priorities as "the closer to the test wins".  
+
+```
+
+              describe("definitions are prioritized", ()->{
+
+                context().let("foo", ()-> 1);
+
+                beforeEach(()->{
+                    //This will override context definition
+                    context().let("foo", ()-> 2);
+                });
+
+                it("setup definition will have precedence over suite definition", ()->{
+                    assertThat(context().<Integer>get("foo")).isEqualTo(2);
+                });
+
+                it("it definition has precedence over the other two", ()->{
+
+                    context().let("foo", ()-> 3);
+
+                    assertThat(context().<Integer>get("foo")).isEqualTo(3);
+                });
+
+            });
+          
+```
+
+
+## Combining variables
+
+The true power of *let variables* comes from the combination and dependency between them, so you can modify only one and have a completely different sub-context for your tests.
+
+
+```
+
+            describe("one definition can use others", ()->{
+
+                context().let("sum", ()-> new Integer(2 + context().<Integer>get("value")) );
+
+                it("allowing to change parts of the test context", ()->{
+                    context().let("value", ()-> 2);
+
+                    assertThat(context().<Integer>get("sum")).isEqualTo(4);
+                });
+
+                describe("or nesting scenarios", ()->{
+                    context().let("value", ()-> 1);
+
+                    it("with cleanly defined context", ()->{
+                        assertThat(context().<Integer>get("sum")).isEqualTo(3);
+                    });
+                });
+            });
+          
+```
+ 
+## Beware of re-definition and lazyness
+
+In contrast to Rspec, JavaSpec allows you to define a variable inside a test execution. This is allowed to give you more freedom in the way you write the specs.  
+However it shouldn't be abused. Let variables represent context, not test state. So they shouldn't change during test execution, and it should be clear what the context is for each test.
+
+```
+
+            describe("variable value is defined only once", ()->{
+
+
+                it("once defined, a variable value remains the same through test duration", ()->{
+                    context().let("rnd", ()-> new Random().nextInt());
+
+                    Integer firstTime = context().<Integer>get("rnd");
+                    Integer secondTime = context().<Integer>get("rnd");
+                    assertThat(secondTime).isSameAs(firstTime);
+                });
+
+                it("once defined, a variable value cannot be redefined", ()-> {
+                    context().let("value", ()-> 1);
+                    context().get("value");
+                    try{
+                        context().let("value", ()-> 2);
+                        failBecauseExceptionWasNotThrown(SpecException.class);
+                    }catch(SpecException e){
+                        assertThat(e).hasMessage("Variable [value] cannot be re-defined once assigned. Current value: [1]");
+                    }
+                });
+            });
+      
+          
+```
+
+## Why should I use *Let* instead of *Before*
+
+Let operations allow you to define pre-requisites for your tests in independent pieces, which in turn allows you to redefine those pieces. With a before block, you have to define everything in one run and use scope variables to share state with tests.
+
+If your tests are simple enough (no nested scenarios), and you have simple context to define, using before it's probably a better option since you can use normal variables.  
+
+If your test have complex context setup (nested scenarios), or you use part of the context on some tests, using *let* allows you to focus on those parts and they will be lazily defined the first time they are used.
+
+# Since version 2.0
+
+## Typed test context
+With the new version we introduced the concept of TypedContext. Basically it is doing let/get operations without Strings for variable names.  
+To do that we declare an interface that will act as our context interface, and we parameterize JavaSpec with that type. (Only the interface is needed, no implementation).
+
+```
+#!java
+
+@RunWith(JavaSpecRunner.class)
+public class TypedContextSpec extends JavaSpec<TypedContextSpec.TestingContext> {
+
+    public static interface TestingContext extends TestContext{
+
+        //Foo declaration
+        void letFoo(Supplier<Integer> definition);
+        Integer getFoo();
+
+        //bar declaration
+        void bar(Supplier<Integer> definition);
+        Integer bar();
+    }
+      
+          
+```
+Here we are saying to JavaSpec that our context will have the interface of *TestingContext*.
+*TestingContext* will then extend default context with two variable declarations, foo and bar.
+
+## Method names as implicit variable names
+
+There's two ways of declaring and accessing variables with a typed interface. With prefixes and without them. It's a matter of style which one you choose.
+
+```
+        describe("using typed contexts", ()->{
+
+            describe("a variable can be defined with let prefix", ()->{
+                context().letFoo(()-> 1);
+
+                it("and accessed with get prefix", ()->{
+                    assertThat(context().getFoo()).isEqualTo(1);
+                });
+            });
+
+
+            describe("without prefixes", ()->{
+                context().bar(()-> 2);
+
+                it("accessed by variable name as method", ()->{
+                    assertThat(context().bar()).isEqualTo(2);
+                });
+            });
+
+       });      
+          
+```
+
+
+## Mixing styles
+I don't recommend doing it but you can use any combination of styles to access the variables
+
+```
+            describe("using names", ()->{
+                context().letFoo(()-> 3);
+
+                it("prefixes are omitted", ()->{
+                    assertThat(context().<Integer>get("foo")).isEqualTo(3);
+                });
+
+            });
+           
+```
+
+Notice that a nice feature of using methods in a typed context interface is that you avoid generics information for ambiguous calls as in <Integer>get("foo").
