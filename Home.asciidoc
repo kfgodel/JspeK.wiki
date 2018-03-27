@@ -25,7 +25,7 @@ There are few rules and syntax elements in JavaSpec. They are based on: http://j
 ```
   
 
-I recommend you use [Mockito](https://code.google.com/p/mockito/) for your test doubles, and [AssertJ](http://joel-costigliola.github.io/assertj/) for improved assertions.  
+I recommend you use (Mockito)[https://github.com/kfgodel/java-spec/wiki] for your test doubles, and (AssertJ)[http://joel-costigliola.github.io/assertj/] for improved assertions.  
 I use them throughout the code examples
 
 ```
@@ -50,7 +50,7 @@ I use them throughout the code examples
 # Introduction
 
 JavaSpec is a library that depends on Junit and adds a custom test runner *JavaSpecRunner* that you can use to write better java tests.  
-Based on the ideas of [Rspec](http://rspec.info/) you can define tests in scenarios, and be clearer about what's specific to each scenario for every test.
+Based on the ideas of (Rspec)[http://rspec.info/] you can define tests in scenarios, and be clearer about what's specific to each scenario for every test.
 
 When using JavaSpec you will need to extend JavaSpec class in order to get the special methods, and also annotate the class with the custom runner.  
 Your subclass will have to define your tests in the abstract "define" method.
